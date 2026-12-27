@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AdmitSchool - School Admission System</title>
+<style>
+/* Theme colors from the task brief */
+:root{--purple:#8B5CF6;--deep:#5B2FC4;--light:#EDE7FF;--bg:#F8F6FF;--card:#fff;--text:#241B3A;--line:#DDD3F7;color-scheme:light}
+body.dark{--light:#32275A;--deep:#C4B0FF;--bg:#151022;--card:#201934;--text:#F1ECFF;--line:#3A2F5C;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+[hidden]{display:none!important}
+h1,h2,h3{line-height:1.2}
+h2{margin-bottom:14px}
+h3{margin:8px 0 12px}
+#auth{min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--light)}
+#authForm{width:100%;max-width:380px;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+label{display:grid;gap:4px;font-size:.9rem;font-weight:600}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit}
+button{background:#7C4DE8;color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--purple);outline-offset:2px}
+button.ghost,button.link{background:none;color:var(--deep);padding:6px 10px}
+button.bad{background:#C62F4B}
+#app{display:flex;min-height:100vh}
+.sidebar{width:230px;background:#35206B;color:#fff;padding:16px 10px;flex-shrink:0}
+.sidebar b{display:block;font-size:1.2rem;padding:0 10px 16px}
+.sidebar a{display:block;color:#fff;text-decoration:none;padding:9px 10px;border-radius:8px}
+.sidebar a.on,.sidebar a:hover{background:var(--purple)}
+.main{flex:1;min-width:0}
+.top-bar{display:flex;align-items:center;gap:8px;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+.spacer{flex:1}
+#menu{display:none}
+#view{padding:20px;max-width:1100px}
+.stats{display:flex;flex-wrap:wrap;background:var(--light);border-radius:12px;margin-bottom:16px}
+.stats div{flex:1;min-width:130px;padding:18px}
+.stats strong{display:block;font-size:2rem;color:var(--deep)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+.badge{background:var(--light);color:var(--deep);border-radius:20px;padding:2px 10px;font-size:.82rem;font-weight:600}
+.bar{display:grid;grid-template-columns:150px 1fr 30px;gap:8px;align-items:center;margin:6px 0}
+.bar i{display:block;height:12px;background:var(--purple);border-radius:6px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.steps span{padding:4px 12px;border-radius:20px;border:1px solid var(--line)}
+.steps span.on{background:var(--light);font-weight:700}
+.letter{border:3px double var(--purple);padding:28px}
+.letter p{margin:12px 0}
+#toast{position:fixed;right:16px;bottom:16px;left:16px;margin:auto;max-width:420px;background:#241B3A;color:#fff;padding:12px 16px;border-radius:8px;display:none}
+@media(max-width:760px){
+  .sidebar{position:fixed;inset:0 auto 0 0;z-index:5;transform:translateX(-100%);overflow-y:auto;transition:transform .2s}
+  .sidebar.open{transform:none}
+  #menu{display:block}
+  #who{display:none}
+  #view{padding:14px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+  .sidebar,.top-bar,.noprint,#toast{display:none!important}
+  body{background:#fff;color:#000}
+}
+</style>
+</head>
+<body>
+<!-- Login / Register screen -->
+<div id="auth">
+  <form id="authForm" class="card">
+    <h1>🎓 AdmitSchool</h1>
+    <p id="authTitle">Sign in to continue</p>
+    <label id="nameRow" hidden>Full name<input id="aName"></label>
+    <label>Email<input id="aEmail" type="email" required value="admin@school.com"></label>
+    <label>Password<input id="aPass" type="password" required minlength="5" value="admin"></label>
+    <button id="authBtn">Sign in</button>
+    <button type="button" class="link" id="authSwitch">New applicant? Create an account</button>
+    <small>Demo: admin@school.com / admin, staff@school.com / staff, aarav@email.com / aarav</small>
+  </form>
+</div>
+
+<!-- App -->
+<div id="app" hidden>
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="main">
+    <header class="top-bar">
+      <button id="menu" class="ghost" aria-label="Open menu">☰</button>
+      <strong id="pageTitle"></strong>
+      <span class="spacer"></span>
+      <span id="who"></span>
+      <button id="dark" class="ghost" aria-label="Toggle dark mode">🌓</button>
+      <button id="logout" class="ghost">Log out</button>
+    </header>
+    <main id="view"></main>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<script>
+// AdmitSchool - frontend only. Data lives in arrays and is saved in the browser.
+const COURSES = ['Class 1-10 (CBSE)','Class 1-10 (ICSE)','Class 1-10 (State Board)','11th Science','11th Commerce','11th Arts'];
+const STATUSES = ['Submitted','Under Review','Shortlisted','Merit List','Admitted','Rejected'];
+const DOCS = ['Passport Size Photo','Birth Certificate','Previous Marksheet','Transfer Certificate','Identity Proof',"Parent's ID Proof"];
+const FEES = {'Application Fee':500,'Admission Fee':5000,'Tuition (Term 1)':15000};
+
+// Demo only: real apps must never keep passwords in frontend code
+const users = [
+  {email:'admin@school.com',pass:'admin',role:'Admin',name:'Admin'},
+  {email:'staff@school.com',pass:'staff',role:'Staff',name:'Staff'},
+  {email:'aarav@email.com',pass:'aarav',role:'Applicant',name:'Aarav Sharma'}
+];
+const applicants = [
+  {id:1,name:'Aarav Sharma',email:'aarav@email.com',phone:'9876543210',dob:'2010-05-15',gender:'Male',address:'Mumbai',parent_name:'Mr. Sharma',parent_phone:'9876543211'},
+  {id:2,name:'Priya Patel',email:'priya@email.com',phone:'9876543212',dob:'2009-08-20',gender:'Female',address:'Delhi',parent_name:'Mrs. Patel',parent_phone:'9876543213'}
+];
+const applications = [
+  {id:1,applicant_id:1,course:'11th Science',academic_score:92,entrance_score:85,status:'Submitted',submitted_date:'2026-06-01',comments:''},
+  {id:2,applicant_id:2,course:'11th Science',academic_score:88,entrance_score:91,status:'Shortlisted',submitted_date:'2026-06-04',comments:''}
+];
+const documents = [], exams = [], fees = [], mails = [];
+let user = null, current = 1, registering = false, meritCourse = COURSES[3], seats = 30;
+
+/* ---------- save and load (works when opened in a normal browser) ---------- */
+const store = {users, applicants, applications, documents, exams, fees, mails};
+try {
+  const saved = JSON.parse(localStorage.getItem('admitschool'));
+  if (saved) Object.keys(store).forEach(k => store[k].splice(0, Infinity, ...saved[k]));
+} catch (e) { /* storage blocked: keep sample data */ }
+function save() {
+  try { localStorage.setItem('admitschool', JSON.stringify(store)); } catch (e) { /* memory only */ }
+}
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const today = () => new Date().toLocaleDateString('en-CA');
+const nextId = a => a.length + 1;
+const isStaff = () => user.role !== 'Applicant';
+const person = a => applicants.find(p => p.id === a.applicant_id);
+const mine = () => isStaff() ? applications : applications.filter(a => person(a).email === user.email);
+const selected = () => mine().find(a => a.id === current) || mine()[0];
+const badge = s => `<span class="badge">${s}</span>`;
+const options = (list, sel) => list.map(x => `<option ${x === sel ? 'selected' : ''}>${x}</option>`).join('');
+const table = (head, rows) => rows.length
+  ? `<div class="scroll"><table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`
+  : '<p>Nothing here yet.</p>';
+const field = (label, name, type = 'text', extra = '') => `<label>${label}<input name="${name}" type="${type}" required ${extra}></label>`;
+const picker = () => `<div class="card noprint"><label>Application<select id="pick">${mine().map(a => `<option value="${a.id}" ${a === selected() ? 'selected' : ''}>#${a.id} ${esc(person(a).name)} - ${a.course}</option>`).join('')}</select></label></div>`;
+const empty = '<div class="card">No application yet. <a href="#apply">Fill the application form</a>.</div>';
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(t.timer);
+  t.timer = setTimeout(() => t.style.display = 'none', 3000);
+}
+function notify(a, text) {            // simulated email
+  mails.push({to: person(a).email, text, date: today()});
+  toast('Email (simulated) sent to ' + person(a).email);
+}
+function setStatus(a, status) {
+  a.status = status;
+  notify(a, `Application #${a.id}: ${status}`);
+}
+function counts(list) {
+  const c = {};
+  list.forEach(x => c[x] = (c[x] || 0) + 1);
+  return c;
+}
+function bars(title, data) {
+  const max = Math.max(1, ...Object.values(data));
+  return `<div class="card"><h3>${title}</h3>${Object.entries(data).map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><span><i style="width:${v / max * 100}%"></i></span><b>${v}</b></div>`).join('') || '<p>No data yet.</p>'}</div>`;
+}
+// Merit total = 60% academic + 40% entrance. Only shortlisted students with an entrance score.
+const total = a => +(a.academic_score * 0.6 + a.entrance_score * 0.4).toFixed(2);
+const ranked = course => applications
+  .filter(a => a.course === course && a.entrance_score !== null && ['Shortlisted','Merit List','Admitted'].includes(a.status))
+  .sort((x, y) => total(y) - total(x) || y.entrance_score - x.entrance_score);
+
+/* ---------- pages: [title, icon, staffOnly, render] ---------- */
+const PAGES = {
+  dashboard: ['Dashboard','📊',false, () => {
+    const list = mine(), c = counts(list.map(a => a.status));
+    return `<div class="stats">${[['Total', list.length], ...STATUSES.map(s => [s, c[s] || 0])].map(([k, v]) => `<div><strong>${v}</strong>${k}</div>`).join('')}</div>
+    <div class="card"><h3>Recent applications</h3>${table(['ID','Name','Course','Status'], list.slice(-5).reverse().map(a => [a.id, esc(person(a).name), a.course, badge(a.status)]))}</div>
+    <div class="card"><h3>Notifications</h3>${table(['Date','To','Message'], mails.filter(m => isStaff() || m.to === user.email).reverse().map(m => [m.date, esc(m.to), esc(m.text)]))}</div>`;
+  }],
+  register: ['Student Registration','🧑‍🎓',false, () => `<form class="card" data-form="register">
+    <div class="grid">${field('Student name','name')}${field('Email','email','email', isStaff() ? '' : `value="${esc(user.email)}" readonly`)}${field('Phone','phone','tel','pattern="[0-9]{10}" title="10 digits"')}${field('Date of birth','dob','date',`max="${today()}"`)}
+    <label>Gender<select name="gender">${options(['Female','Male','Other'])}</select></label>${field('Address','address')}${field("Parent's name",'parent_name')}${field("Parent's phone",'parent_phone','tel','pattern="[0-9]{10}" title="10 digits"')}${field('Previous school','prev_school')}</div>
+    <button>Register student</button></form>`],
+  apply: ['Application Form','📝',false, () => {
+    const list = applicants.filter(p => isStaff() || p.email === user.email);
+    if (!list.length) return '<div class="card">Register the student first. <a href="#register">Go to registration</a>.</div>';
+    return `<form class="card" data-form="apply"><div class="steps"><span class="on">1. Student</span><span>2. Course</span><span>3. Confirm</span></div>
+    <fieldset class="step" style="border:0"><label>Student<select name="applicant_id">${list.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label></fieldset>
+    <fieldset class="step" style="border:0" hidden><div class="grid"><label>Course<select name="course">${options(COURSES)}</select></label>${field('Previous exam percentage','academic_score','number','min="0" max="100" step="0.01"')}</div></fieldset>
+    <fieldset class="step" style="border:0" hidden><label><span><input type="checkbox" required style="width:auto"> I confirm these details are correct</span></label></fieldset>
+    <p><button type="button" class="ghost" data-act="back" hidden>Back</button> <button type="button" data-act="next">Next</button> <button data-submit hidden>Submit application</button></p></form>`;
+  }],
+  applications: ['Applications','📋',false, () => `<div class="card"><div class="grid">
+    <label>Search name<input id="q" type="search"></label><label>Status<select id="fs"><option value="">All</option>${options(STATUSES)}</select></label>
+    <label>Course<select id="fc"><option value="">All</option>${options(COURSES)}</select></label><label>Submitted on or after<input id="fd" type="date"></label></div><div id="rows"></div></div>`],
+  detail: ['Application Detail','🔍',false, () => {
+    const a = selected(); if (!a) return empty;
+    const p = person(a), step = STATUSES.indexOf(a.status);
+    const track = a.status === 'Rejected' ? badge('Rejected') : STATUSES.slice(0, 5).map((s, i) => `<span class="${i <= step ? 'on' : ''}">${s}</span>`).join('');
+    return picker() + `<div class="card"><h3>${esc(p.name)} ${badge(a.status)}</h3><div class="steps">${track}</div>
+    ${table(['Field','Value'], [['Email',p.email],['Phone',p.phone],['Date of birth',p.dob],['Gender',p.gender],['Address',p.address],['Parent',p.parent_name],['Parent phone',p.parent_phone],['Previous school',p.prev_school || '-'],['Course',a.course],['Academic score',a.academic_score],['Entrance score',a.entrance_score ?? '-'],['Submitted',a.submitted_date],['Comments',a.comments || '-']].map(r => r.map(esc)))}</div>
+    <div class="card"><h3>Documents</h3>${table(['Type','File','Status'], documents.filter(d => d.applicant_id === p.id).map(d => [esc(d.doc_type), esc(d.file_name), d.status]))}</div>`;
+  }],
+  documents: ['Document Upload','📎',false, () => {
+    const a = selected(); if (!a) return empty;
+    return picker() + `<div class="card">${table(['Document','File','Status','Upload'], DOCS.map((type, i) => {
+      const d = documents.find(x => x.applicant_id === a.applicant_id && x.doc_type === type);
+      const verify = d && isStaff() && d.status !== 'Verified' ? ` <button data-act="verify" data-id="${d.id}">Verify</button>` : '';
+      return [esc(type), d ? esc(d.file_name) : '-', (d ? d.status : 'Missing') + verify, `<input type="file" data-doc="${i}" accept=".pdf,image/*" aria-label="Upload ${esc(type)}">`];
+    }))}</div>`;
+  }],
+  review: ['Application Review','✅',true, () => {
+    const a = selected(); if (!a) return empty;
+    return picker() + `<div class="card"><h3>${esc(person(a).name)} ${badge(a.status)}</h3><p>Documents verified: ${documents.filter(d => d.applicant_id === a.applicant_id && d.status === 'Verified').length} of ${DOCS.length}</p>
+    <label>Comments and feedback<textarea id="comment" rows="3">${esc(a.comments)}</textarea></label>
+    <p>${a.status === 'Admitted' ? 'Already admitted.' : '<button data-act="review" data-s="Under Review">Mark under review</button> <button data-act="review" data-s="Shortlisted">Approve</button> <button class="bad" data-act="review" data-s="Rejected">Reject</button>'}</p></div>`;
+  }],
+  exams: ['Entrance Exams','✏️',false, () => {
+    const list = mine(); if (!list.length) return empty;
+    const form = isStaff() ? `<form class="card" data-form="exam"><h3>Schedule an exam</h3><div class="grid"><label>Application<select name="app">${list.map(a => `<option value="${a.id}">#${a.id} ${esc(person(a).name)}</option>`).join('')}</select></label>${field('Subject','subject')}${field('Exam date','exam_date','date')}</div><button>Schedule exam</button></form>` : '';
+    return form + `<div class="card"><h3>Exams and results (marks out of 100)</h3>${table(['Student','Subject','Date','Score'], exams.filter(e => list.some(a => a.applicant_id === e.applicant_id)).map(e => [esc(applicants.find(p => p.id === e.applicant_id).name), esc(e.subject), e.exam_date, isStaff() ? `<input type="number" min="0" max="100" style="width:90px" data-score="${e.id}" value="${e.score ?? ''}" aria-label="Score">` : e.score ?? 'Pending']))}
+    <p>The entrance score is the average of all scored subjects.</p></div>`;
+  }],
+  merit: ['Merit List','🏆',true, () => `<div class="card"><div class="grid"><label>Course<select id="mc">${options(COURSES, meritCourse)}</select></label><label>Seats<input id="seats" type="number" min="1" value="${seats}"></label></div>
+    <p>Total = 60% academic + 40% entrance. Ties go to the higher entrance score.</p>
+    ${table(['Rank','Name','Academic','Entrance','Total','Status'], ranked(meritCourse).map((a, i) => [i + 1, esc(person(a).name), a.academic_score, a.entrance_score, total(a), badge(a.status)]))}
+    <p><button data-act="publish">Publish merit list</button></p></div>`],
+  fees: ['Fees','💳',false, () => {
+    const a = selected(); if (!a) return empty;
+    return picker() + `<div class="card noprint"><h3>Fee structure</h3>${table(['Fee','Amount','Status'], Object.entries(FEES).map(([k, v]) => [k, '₹' + v, fees.some(f => f.applicant_id === a.applicant_id && f.fee_type === k) ? 'Paid' : `<button data-act="pay" data-fee="${k}">Pay (simulated)</button>`]))}</div>
+    <div class="card"><h3>Fee receipt - ${esc(person(a).name)}</h3>${table(['Receipt','Fee','Amount','Date'], fees.filter(f => f.applicant_id === a.applicant_id).map(f => ['R' + f.id, f.fee_type, '₹' + f.amount, f.paid_date]))}<button class="noprint" data-act="print">Print receipt</button></div>`;
+  }],
+  admission: ['Admission Confirmation','🎉',false, () => {
+    const a = selected(); if (!a) return empty;
+    let body;
+    if (a.status === 'Admitted') body = `<div class="card letter"><h2>🎓 AdmitSchool - Admission Letter</h2><p>Date: ${a.admitted_date}</p><p>Dear ${esc(person(a).name)},</p><p>We are pleased to confirm your admission to <b>${a.course}</b>. Your application number is <b>#${a.id}</b>.</p><p>Please report to the school office with your original documents.</p><p>Principal</p></div><button class="noprint" data-act="print">Print / Save as PDF</button>`;
+    else if (a.status !== 'Merit List') body = `<div class="card">Admission opens once the application is on the merit list. Current status: ${badge(a.status)}</div>`;
+    else body = `<div class="card"><p>${esc(person(a).name)} is on the merit list. Pay the admission fee first, then staff can confirm.</p>${isStaff() ? '<p><button data-act="admit">Confirm admission</button></p>' : ''}</div>`;
+    return picker() + body;
+  }],
+  reports: ['Reports','📈',true, () => bars('Course-wise applications', counts(applications.map(a => a.course)))
+    + bars('Status report', counts(applications.map(a => a.status)))
+    + bars('Gender', counts(applications.map(a => person(a).gender)))
+    + bars('City / address', counts(applications.map(a => person(a).address)))
+    + '<p class="noprint"><button data-act="csv">Export CSV</button> <button data-act="print">Export PDF</button></p>']
+};
+
+/* ---------- rendering ---------- */
+const route = () => {
+  const k = location.hash.slice(1);
+  return PAGES[k] && (isStaff() || !PAGES[k][2]) ? k : 'dashboard';
+};
+function render() {
+  if (!user) return;
+  const key = route();
+  $('#sidebar').innerHTML = '<b>🎓 AdmitSchool</b>' + Object.entries(PAGES).filter(([, p]) => isStaff() || !p[2])
+    .map(([k, p]) => `<a href="#${k}" class="${k === key ? 'on' : ''}">${p[1]} ${p[0]}</a>`).join('');
+  $('#pageTitle').textContent = PAGES[key][0];
+  $('#who').textContent = `${user.name} (${user.role})`;
+  $('#view').innerHTML = PAGES[key][3]();
+  if (key === 'applications') filterRows();
+}
+function filterRows() {
+  const q = $('#q').value.toLowerCase(), s = $('#fs').value, c = $('#fc').value, d = $('#fd').value;
+  const list = mine().filter(a => person(a).name.toLowerCase().includes(q) && (!s || a.status === s) && (!c || a.course === c) && a.submitted_date >= d);
+  $('#rows').innerHTML = table(['ID','Name','Course','Date','Status',''], list.map(a => [a.id, esc(person(a).name), a.course, a.submitted_date, badge(a.status), `<button data-act="view" data-id="${a.id}">View</button>`]));
+}
+function showStep(n) {
+  const steps = [...document.querySelectorAll('.step')];
+  steps.forEach((s, i) => s.hidden = i !== n);
+  document.querySelectorAll('.steps span').forEach((s, i) => s.classList.toggle('on', i === n));
+  $('[data-act=back]').hidden = n === 0;
+  $('[data-act=next]').hidden = n === steps.length - 1;
+  $('[data-submit]').hidden = n !== steps.length - 1;
+}
+const stepNow = () => [...document.querySelectorAll('.step')].findIndex(s => !s.hidden);
+function goNext() {
+  const n = stepNow();
+  if ([...document.querySelectorAll('.step')[n].querySelectorAll('input,select')].every(i => i.reportValidity())) showStep(n + 1);
+}
+
+/* ---------- button actions ---------- */
+const actions = {
+  back: () => showStep(stepNow() - 1),
+  next: goNext,
+  view: b => { current = +b.dataset.id; location.hash = 'detail'; },
+  verify: b => { documents.find(d => d.id === +b.dataset.id).status = 'Verified'; render(); },
+  review: b => {
+    const a = selected();
+    a.comments = $('#comment').value.trim();
+    setStatus(a, b.dataset.s);
+    render();
+  },
+  publish: () => {
+    const list = ranked(meritCourse);
+    if (!list.length) return toast('No shortlisted students with entrance scores for this course');
+    const taken = list.filter(a => a.status === 'Admitted').length;
+    let free = seats - taken;
+    list.filter(a => a.status !== 'Admitted').forEach(a => {
+      const next = free-- > 0 ? 'Merit List' : 'Shortlisted';
+      if (a.status !== next) setStatus(a, next);
+    });
+    render();
+  },
+  pay: b => {
+    const a = selected();
+    fees.push({id: nextId(fees), applicant_id: a.applicant_id, fee_type: b.dataset.fee, amount: FEES[b.dataset.fee], paid_date: today(), status: 'Paid'});
+    toast('Payment successful (simulated)');
+    render();
+  },
+  admit: () => {
+    const a = selected();
+    if (!fees.some(f => f.applicant_id === a.applicant_id && f.fee_type === 'Admission Fee')) return toast('Admission fee is not paid yet');
+    a.admitted_date = today();
+    setStatus(a, 'Admitted');
+    render();
+  },
+  print: () => window.print(),
+  csv: () => {
+    // Quote every cell and block spreadsheet formulas
+    const cell = v => `"${String(v ?? '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const rows = [['ID','Name','Gender','Course','Academic','Entrance','Status','Date'], ...applications.map(a => [a.id, person(a).name, person(a).gender, a.course, a.academic_score, a.entrance_score, a.status, a.submitted_date])];
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(',')).join('\n')], {type: 'text/csv'}));
+    link.download = 'admissions.csv';
+    link.click();
+  }
+};
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b) actions[b.dataset.act](b);
+  if (e.target.closest('.sidebar a')) $('#sidebar').classList.remove('open');
+});
+document.addEventListener('input', e => { if (['q','fs','fc','fd'].includes(e.target.id)) filterRows(); });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'pick') { current = +t.value; render(); }
+  if (t.id === 'mc') { meritCourse = t.value; render(); }
+  if (t.id === 'seats') seats = Math.max(1, +t.value || 1);
+  if (t.dataset.doc !== undefined && t.files[0]) {
+    const a = selected(), type = DOCS[t.dataset.doc];
+    let d = documents.find(x => x.applicant_id === a.applicant_id && x.doc_type === type);
+    if (!d) documents.push(d = {id: nextId(documents), applicant_id: a.applicant_id, doc_type: type});
+    Object.assign(d, {file_name: t.files[0].name, upload_date: today(), status: 'Uploaded'});
+    render();
+  }
+  if (t.dataset.score) {
+    if (!t.reportValidity()) return;
+    const exam = exams.find(x => x.id === +t.dataset.score);
+    exam.score = t.value === '' ? null : +t.value;
+    const scored = exams.filter(x => x.applicant_id === exam.applicant_id && x.score !== null);
+    applications.filter(a => a.applicant_id === exam.applicant_id).forEach(a =>
+      a.entrance_score = scored.length ? +(scored.reduce((s, x) => s + x.score, 0) / scored.length).toFixed(2) : null);
+    toast('Score saved');
+  }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, data = Object.fromEntries(new FormData(f));
+  if (f.id === 'authForm') return login();
+  if (f.dataset.form === 'register') {
+    data.email = data.email.trim().toLowerCase();
+    if (applicants.some(p => p.email === data.email && p.name === data.name)) return toast('This student is already registered');
+    applicants.push({id: nextId(applicants), ...data});
+    toast('Student registered');
+    location.hash = 'apply';
+  }
+  if (f.dataset.form === 'apply') {
+    if (stepNow() < 2) return goNext();   // Enter key moves to the next step
+    const id = +data.applicant_id;
+    if (applications.some(a => a.applicant_id === id)) return toast('This student already has an application');
+    const a = {id: nextId(applications), applicant_id: id, course: data.course, academic_score: +data.academic_score, entrance_score: null, status: 'Submitted', submitted_date: today(), comments: ''};
+    applications.push(a);
+    current = a.id;
+    notify(a, `Application #${a.id} submitted`);
+    location.hash = 'documents';
+  }
+  if (f.dataset.form === 'exam') {
+    const a = applications.find(x => x.id === +data.app);
+    exams.push({id: nextId(exams), applicant_id: a.applicant_id, subject: data.subject, score: null, exam_date: data.exam_date});
+    notify(a, `Entrance exam (${data.subject}) on ${data.exam_date}`);
+    render();
+  }
+});
+
+/* ---------- login / register ---------- */
+function login() {
+  const email = $('#aEmail').value.trim().toLowerCase(), pass = $('#aPass').value;
+  if (registering) {
+    if (users.some(u => u.email === email)) return toast('This email already has an account');
+    const name = $('#aName').value.trim();
+    if (!name) return toast('Enter your name');
+    users.push({email, pass, name, role: 'Applicant'});
+  }
+  user = users.find(u => u.email === email && u.pass === pass);
+  if (!user) return toast('Wrong email or password');
+  $('#auth').hidden = true;
+  $('#app').hidden = false;
+  location.hash = 'dashboard';
+  render();
+}
+$('#authSwitch').onclick = () => {
+  registering = !registering;
+  $('#nameRow').hidden = !registering;
+  $('#aEmail').value = $('#aPass').value = '';
+  $('#authTitle').textContent = registering ? 'Create an applicant account' : 'Sign in to continue';
+  $('#authBtn').textContent = registering ? 'Create account' : 'Sign in';
+  $('#authSwitch').textContent = registering ? 'Have an account? Sign in' : 'New applicant? Create an account';
+};
+$('#logout').onclick = () => { user = null; current = 1; $('#app').hidden = true; $('#auth').hidden = false; };
+$('#dark').onclick = () => document.body.classList.toggle('dark');
+$('#menu').onclick = () => $('#sidebar').classList.toggle('open');
+window.addEventListener('hashchange', render);
+
+// Save after every action (these run after the handlers above)
+['click', 'change', 'submit'].forEach(type => document.addEventListener(type, save));
+</script>
+</body>
+</html>
